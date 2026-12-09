@@ -89,6 +89,10 @@ NODE TABLES (
         description = "Net sales revenue in USD excluding Cancelled and Returned line items",
         synonyms = ["net_sales", "recognized_revenue"]
       ),
+      MEASURE(SAFE_DIVIDE(AGG(net_revenue), AGG(gross_revenue))) AS net_revenue_ratio OPTIONS (
+        description = "Derived measure: ratio of net revenue to gross revenue computed via sibling measures",
+        synonyms = ["net_to_gross_ratio", "revenue_retention_rate"]
+      ),
       MEASURE(AVG(sale_price)) AS avg_item_price OPTIONS (
         description = "Average line-item selling price in USD"
       ),
@@ -116,11 +120,22 @@ NODE TABLES (
         description = "Distinct products count locked to the Products grain",
         synonyms = ["sku_count", "catalog_size"]
       ),
+      MEASURE(SUM(retail_price)) AS total_catalog_retail_value OPTIONS (
+        description = "Sum of catalog retail prices locked to the Products grain"
+      ),
+      MEASURE(SUM(cost)) AS total_catalog_cost_value OPTIONS (
+        description = "Sum of wholesale product costs locked to the Products grain"
+      ),
       MEASURE(AVG(retail_price)) AS avg_catalog_retail_price OPTIONS (
         description = "Average catalog retail price locked to the Products grain"
       ),
-      MEASURE(SAFE_DIVIDE(SUM(retail_price - cost), SUM(retail_price))) AS catalog_margin_pct OPTIONS (
-        description = "Catalog gross margin percentage locked to the Products grain",
+      MEASURE(
+        SAFE_DIVIDE(
+          AGG(total_catalog_retail_value) - AGG(total_catalog_cost_value),
+          AGG(total_catalog_retail_value)
+        )
+      ) AS catalog_margin_pct OPTIONS (
+        description = "Derived measure: catalog gross margin percentage built over sibling retail and cost measures via AGG()",
         synonyms = ["gross_margin_pct", "margin_rate"]
       )
     ),

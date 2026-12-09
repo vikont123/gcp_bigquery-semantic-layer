@@ -8,9 +8,9 @@ Follow this step-by-step guide to reproduce the entire **BigQuery Native Semanti
 
 ## Prerequisites
 
-1. **A Google Cloud Project** (`<YOUR_GCP_PROJECT>`) with the **BigQuery API** enabled.
+1. **A Google Cloud Project** (`<YOUR_GCP_PROJECT>`) with the **BigQuery API** enabled, running on **On-Demand**, **Enterprise**, or **Enterprise Plus** pricing (*BigQuery Graph Measures / `GRAPH_EXPAND` are not supported on Standard Edition*).
 2. **IAM Permissions** on `<YOUR_GCP_PROJECT>`:
-   - `roles/bigquery.dataEditor` (to create dataset `ecommerce_semantic_demo`, tables, and the property graph)
+   - `roles/bigquery.dataEditor` (includes `bigquery.propertyGraphs.*` permissions needed to create/replace property graphs, plus table creation in `ecommerce_semantic_demo`)
    - `roles/bigquery.jobUser` (to run queries and dbt jobs)
 3. **Google Cloud CLI (`gcloud`)** installed: [Install gcloud CLI](https://cloud.google.com/sdk/docs/install).
 4. **Python 3.10 – 3.12** installed (Python 3.12 recommended).

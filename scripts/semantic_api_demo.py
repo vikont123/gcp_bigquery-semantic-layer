@@ -64,6 +64,7 @@ MEASURES: dict[str, MeasureDef] = {
     "line_item_count": MeasureDef("AGG(OrderItems_line_item_count)", ("OrderItems",)),
     "gross_revenue": MeasureDef("ROUND(AGG(OrderItems_gross_revenue), 2)", ("OrderItems",)),
     "net_revenue": MeasureDef("ROUND(AGG(OrderItems_net_revenue), 2)", ("OrderItems",)),
+    "net_revenue_ratio_pct": MeasureDef("ROUND(AGG(OrderItems_net_revenue_ratio) * 100, 2)", ("OrderItems",)),
     "avg_item_price": MeasureDef("ROUND(AGG(OrderItems_avg_item_price), 2)", ("OrderItems",)),
     "average_order_value": MeasureDef(
         "ROUND(SAFE_DIVIDE(AGG(OrderItems_gross_revenue), AGG(Orders_order_count)), 2)",

@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: thelook_ecommerce
+    description: "Public Google BigQuery synthetic e-commerce dataset (bigquery-public-data.thelook_ecommerce)."
+    database: bigquery-public-data
+    schema: thelook_ecommerce
+    tables:
+      - name: users
+        description: "Registered customers (100,000 rows)."
+      - name: orders
+        description: "Customer orders (125,107 rows)."
+      - name: order_items
+        description: "Order line items (180,929 rows)."
+      - name: products
+        description: "Product catalog (29,120 rows)."
+      - name: distribution_centers
+        description: "Fulfillment warehouses (10 rows)."
+      - name: events
+        description: "Web clickstream events (2,418,671 rows), aggregated into authenticated sessions."

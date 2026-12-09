@@ -1,0 +1,12 @@
+ecommerce_semantic_demo:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT_ID', '<YOUR_GCP_PROJECT>') }}"
+      dataset: "{{ env_var('BQ_DATASET', 'ecommerce_semantic_demo') }}"
+      location: US
+      threads: 4
+      timeout_seconds: 300
+      priority: interactive

@@ -1,0 +1,9 @@
+version: 2
+
+models:
+  - name: ecommerce_semantic_graph
+    description: >
+      Native BigQuery Semantic Property Graph over the 6 normalized e-commerce entity tables.
+      Forms a single-root acyclic tree (Users -> Orders -> OrderItems -> Products -> DistributionCenters,
+      plus Users -> Sessions) with grain-locked and derived MEASURE(...) definitions queryable via
+      GRAPH_EXPAND() and AGG().

@@ -1,0 +1,23 @@
+name: 'ecommerce_semantic_demo'
+version: '1.0.0'
+config-version: 2
+
+profile: 'ecommerce_semantic_demo'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  ecommerce_semantic_demo:
+    entities:
+      +materialized: table
+    semantic:
+      +materialized: semantic_graph

@@ -1,0 +1,27 @@
+# Virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# dbt build artifacts & logs
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+**/.user.yml
+
+# Local environment overrides & GCP credentials (NEVER commit keys)
+.env
+.env.*
+*.json
+!assets/*.json
+credentials/
+service-account*.json
+
+# Measurement scratch outputs
+scripts/last_run_*.json
+.DS_Store
+
+# Local article draft (published separately on Medium)
+MEDIUM_ARTICLE.md

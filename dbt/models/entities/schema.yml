@@ -1,0 +1,301 @@
+version: 2
+
+models:
+  - name: users
+    description: "Registered customers (100,000 rows). Root node of the ecommerce semantic property graph."
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [id]
+        warn_unenforced: false
+    columns:
+      - name: id
+        data_type: int64
+        description: "Unique customer identifier (Primary Key)."
+        data_tests:
+          - unique
+          - not_null
+      - name: age
+        data_type: int64
+        description: "Customer age in years (observed range: 12-70)."
+      - name: gender
+        data_type: string
+        description: "Customer gender code (M/F)."
+      - name: country
+        data_type: string
+        description: "Customer country (15 distinct countries)."
+      - name: state
+        data_type: string
+        description: "Customer state or region."
+      - name: traffic_source
+        data_type: string
+        description: "Customer acquisition channel (Search, Organic, Facebook, Email, Display)."
+      - name: created_at
+        data_type: timestamp
+        description: "Customer account creation timestamp."
+
+  - name: distribution_centers
+    description: "Fulfillment warehouses (10 US hubs). Leaf dimension node of the product supply chain."
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [id]
+        warn_unenforced: false
+    columns:
+      - name: id
+        data_type: int64
+        description: "Unique distribution center identifier (Primary Key)."
+        data_tests:
+          - unique
+          - not_null
+      - name: name
+        data_type: string
+        description: "Distribution center hub name (e.g., Memphis TN, Chicago IL)."
+        data_tests:
+          - not_null
+      - name: latitude
+        data_type: float64
+        description: "Distribution center latitude."
+      - name: longitude
+        data_type: float64
+        description: "Distribution center longitude."
+
+  - name: products
+    description: "Product catalog (29,120 rows) linked to fulfillment distribution centers."
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [id]
+        warn_unenforced: false
+      - type: foreign_key
+        columns: [distribution_center_id]
+        to: ref('distribution_centers')
+        to_columns: [id]
+        warn_unenforced: false
+    columns:
+      - name: id
+        data_type: int64
+        description: "Unique product identifier (Primary Key)."
+        data_tests:
+          - unique
+          - not_null
+      - name: distribution_center_id
+        data_type: int64
+        description: "Foreign key to distribution_centers(id)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('distribution_centers')
+                field: id
+      - name: name
+        data_type: string
+        description: "Product display name."
+      - name: brand
+        data_type: string
+        description: "Product brand (2,756 distinct brands)."
+      - name: category
+        data_type: string
+        description: "Product category (26 distinct categories)."
+      - name: department
+        data_type: string
+        description: "Product department (Men, Women)."
+      - name: cost
+        data_type: float64
+        description: "Wholesale unit cost in USD."
+      - name: retail_price
+        data_type: float64
+        description: "Catalog retail price in USD."
+
+  - name: orders
+    description: "Customer orders (125,107 rows). Grain: 1 row per order_id (37,260 multi-item orders)."
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [order_id]
+        warn_unenforced: false
+      - type: foreign_key
+        columns: [user_id]
+        to: ref('users')
+        to_columns: [id]
+        warn_unenforced: false
+    columns:
+      - name: order_id
+        data_type: int64
+        description: "Unique order identifier (Primary Key)."
+        data_tests:
+          - unique
+          - not_null
+      - name: user_id
+        data_type: int64
+        description: "Foreign key to users(id)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('users')
+                field: id
+      - name: status
+        data_type: string
+        description: "Order lifecycle status (Shipped, Complete, Processing, Cancelled, Returned)."
+      - name: gender
+        data_type: string
+        description: "Order gender classification."
+      - name: num_of_item
+        data_type: int64
+        description: "Number of line items in this order (1-4); verified exact match to COUNT(order_items)."
+        data_tests:
+          - not_null
+      - name: created_at
+        data_type: timestamp
+        description: "Order creation timestamp."
+      - name: shipped_at
+        data_type: timestamp
+        description: "Order shipment timestamp."
+      - name: delivered_at
+        data_type: timestamp
+        description: "Order delivery timestamp."
+      - name: returned_at
+        data_type: timestamp
+        description: "Order return timestamp (NULL if not returned)."
+
+  - name: order_items
+    description: "Order line items (180,929 rows). Grain: 1 row per line item."
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [id]
+        warn_unenforced: false
+      - type: foreign_key
+        columns: [order_id]
+        to: ref('orders')
+        to_columns: [order_id]
+        warn_unenforced: false
+      - type: foreign_key
+        columns: [product_id]
+        to: ref('products')
+        to_columns: [id]
+        warn_unenforced: false
+    columns:
+      - name: id
+        data_type: int64
+        description: "Unique order line-item identifier (Primary Key)."
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        data_type: int64
+        description: "Foreign key to orders(order_id)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('orders')
+                field: order_id
+      - name: product_id
+        data_type: int64
+        description: "Foreign key to products(id)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('products')
+                field: id
+      - name: status
+        data_type: string
+        description: "Line-item lifecycle status."
+      - name: sale_price
+        data_type: float64
+        description: "Line-item selling price in USD."
+        data_tests:
+          - not_null
+      - name: created_at
+        data_type: timestamp
+        description: "Line-item creation timestamp."
+      - name: shipped_at
+        data_type: timestamp
+        description: "Line-item shipment timestamp."
+      - name: delivered_at
+        data_type: timestamp
+        description: "Line-item delivery timestamp."
+      - name: returned_at
+        data_type: timestamp
+        description: "Line-item return timestamp."
+
+  - name: sessions
+    description: "Authenticated web sessions (180,929 rows) aggregated from events WHERE user_id IS NOT NULL."
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [session_id]
+        warn_unenforced: false
+      - type: foreign_key
+        columns: [user_id]
+        to: ref('users')
+        to_columns: [id]
+        warn_unenforced: false
+    columns:
+      - name: session_id
+        data_type: string
+        description: "Unique web session identifier (Primary Key)."
+        data_tests:
+          - unique
+          - not_null
+      - name: user_id
+        data_type: int64
+        description: "Foreign key to users(id) with 100.0% referential integrity."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('users')
+                field: id
+      - name: traffic_source
+        data_type: string
+        description: "Session acquisition channel."
+      - name: browser
+        data_type: string
+        description: "Session browser."
+      - name: session_start_at
+        data_type: timestamp
+        description: "First event timestamp in the session."
+      - name: session_end_at
+        data_type: timestamp
+        description: "Last event timestamp in the session."
+      - name: event_count
+        data_type: int64
+        description: "Total clickstream events recorded in the session."
+        data_tests:
+          - not_null
+      - name: duration_seconds
+        data_type: int64
+        description: "Session elapsed duration in seconds."
+      - name: purchase_events
+        data_type: int64
+        description: "Number of purchase events in the session."
+
+unit_tests:
+  - name: test_sessions_excludes_anonymous_and_rolls_up_events
+    description: "Verify sessions model filters out NULL user_id events and aggregates duration and counts."
+    model: sessions
+    given:
+      - input: source('thelook_ecommerce', 'events')
+        rows:
+          - {session_id: 's1', user_id: 101, traffic_source: 'Search', browser: 'Chrome', created_at: '2025-01-01 10:00:00 UTC', event_type: 'home'}
+          - {session_id: 's1', user_id: 101, traffic_source: 'Search', browser: 'Chrome', created_at: '2025-01-01 10:02:00 UTC', event_type: 'purchase'}
+          - {session_id: 's_anon', user_id: null, traffic_source: 'Organic', browser: 'Safari', created_at: '2025-01-01 11:00:00 UTC', event_type: 'product'}
+    expect:
+      rows:
+        - {session_id: 's1', user_id: 101, traffic_source: 'Search', browser: 'Chrome', session_start_at: '2025-01-01 10:00:00 UTC', session_end_at: '2025-01-01 10:02:00 UTC', event_count: 2, duration_seconds: 120, purchase_events: 1}

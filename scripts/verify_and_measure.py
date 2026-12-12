@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import time
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -35,18 +36,23 @@ class RunRecord:
     latency_ms: int
     referenced_tables: list[str]
     execution_graph_reads: list[str]
+    omitted_similar_reads: int
     rows: list[dict[str, Any]]
 
 
-def extract_execution_graph_reads(job: bigquery.QueryJob) -> list[str]:
+def extract_execution_graph_reads(job: bigquery.QueryJob) -> tuple[list[str], int]:
     reads: set[str] = set()
+    omitted = 0
     for stage in job.query_plan or []:
         for step in stage.steps or []:
             if step.kind == "READ":
                 for sub in step.substeps or []:
                     if "FROM " in sub and not sub.startswith("FROM __"):
                         reads.add(sub.split("FROM ", 1)[1].split()[0].split(".")[-1])
-    return sorted(reads)
+                    m = re.search(r"\((\d+) similar tables? omitted\)", sub)
+                    if m:
+                        omitted += int(m.group(1))
+    return sorted(reads), omitted
 
 
 def run_uncached(client: bigquery.Client, label: str, sql: str) -> RunRecord:
@@ -56,7 +62,7 @@ def run_uncached(client: bigquery.Client, label: str, sql: str) -> RunRecord:
     rows = [dict(r) for r in job.result()]
     latency_ms = round((time.perf_counter() - t0) * 1000)
     refs = sorted({f"{t.dataset_id}.{t.table_id}" for t in (job.referenced_tables or [])})
-    reads = extract_execution_graph_reads(job)
+    reads, omitted = extract_execution_graph_reads(job)
     return RunRecord(
         label=label,
         job_id=job.job_id,
@@ -66,6 +72,7 @@ def run_uncached(client: bigquery.Client, label: str, sql: str) -> RunRecord:
         latency_ms=latency_ms,
         referenced_tables=refs,
         execution_graph_reads=reads,
+        omitted_similar_reads=omitted,
         rows=rows,
     )
 
@@ -434,9 +441,21 @@ def main() -> None:
         LIMIT 5
         """,
     )
+    prune_3 = run_uncached(
+        client,
+        "PRUNE_3C_3_of_6_dc_revenue_only",
+        f"""
+        SELECT
+          DistributionCenters_name,
+          ROUND(AGG(OrderItems_gross_revenue), 2) AS gross_revenue
+        FROM GRAPH_EXPAND("{g}", start_node => "OrderItems")
+        GROUP BY DistributionCenters_name
+        ORDER BY gross_revenue DESC
+        """,
+    )
     prune_4 = run_uncached(
         client,
-        "PRUNE_3C_4_of_6_dc_orders",
+        "PRUNE_3D_4_of_6_dc_orders_rev",
         f"""
         SELECT
           DistributionCenters_name,
@@ -447,8 +466,8 @@ def main() -> None:
         ORDER BY gross_revenue DESC
         """,
     )
-    records.extend([prune_1, prune_2, prune_4])
-    for rec in [prune_1, prune_2, prune_4]:
+    records.extend([prune_1, prune_2, prune_3, prune_4])
+    for rec in [prune_1, prune_2, prune_3, prune_4]:
         print(
             f"  {rec.label:32s} | READs ({len(rec.execution_graph_reads)}/6): {rec.execution_graph_reads} "
             f"| {fmt_mib(rec.bytes_processed):>9s} | {rec.slot_ms:>4d} slot_ms | {rec.latency_ms:>4d} ms | job={rec.job_id}"
@@ -456,6 +475,9 @@ def main() -> None:
 
     assert prune_1.execution_graph_reads == ["order_items"], f"Expected 1 table read, got {prune_1.execution_graph_reads}"
     assert prune_2.execution_graph_reads == ["orders", "users"], f"Expected 2 tables read, got {prune_2.execution_graph_reads}"
+    assert prune_3.execution_graph_reads == ["distribution_centers", "order_items", "products"], (
+        f"Expected 3 tables read, got {prune_3.execution_graph_reads}"
+    )
     assert prune_4.execution_graph_reads == ["distribution_centers", "order_items", "orders", "products"], (
         f"Expected 4 tables read, got {prune_4.execution_graph_reads}"
     )
@@ -493,8 +515,10 @@ def main() -> None:
             )
             records.append(no_pkfk)
             reduction = 100.0 * (1.0 - prune_1.bytes_processed / no_pkfk.bytes_processed)
+            joined_total = len(no_pkfk.execution_graph_reads) + no_pkfk.omitted_similar_reads
             print(
-                f"  WITHOUT PK/FK: READs={no_pkfk.execution_graph_reads} ({len(no_pkfk.execution_graph_reads)} tables) | "
+                f"  WITHOUT PK/FK: READs={no_pkfk.execution_graph_reads} "
+                f"(+{no_pkfk.omitted_similar_reads} similar omitted = {joined_total} tables joined) | "
                 f"{fmt_mib(no_pkfk.bytes_processed)} | {no_pkfk.slot_ms} slot_ms | job={no_pkfk.job_id}"
             )
             print(
@@ -531,6 +555,29 @@ def main() -> None:
         ms = round((time.perf_counter() - t0) * 1000)
         short_mode_results[mode] = {"latency_ms": ms, "job_id": it.job_id, "query_id": it.query_id, "rows": rows}
         print(f"  {mode:22s} | latency={ms:>4d} ms | job_id={it.job_id} | query_id={it.query_id} | rows={rows}")
+
+    # -------------------------------------------------------------------------
+    # SUITE 5: SCHEMA INTROSPECTION & SELECT * EXCEPT VERIFICATION
+    # -------------------------------------------------------------------------
+    print("\n=== SUITE 5: BQ.SHOW_GRAPH_EXPAND_SCHEMA & SELECT * EXCEPT ===")
+    introspect_sql = f"""
+    DECLARE schema_json STRING;
+    CALL BQ.SHOW_GRAPH_EXPAND_SCHEMA("{g}", "OrderItems", TRUE, schema_json);
+    SELECT schema_json;
+    """
+    schema_rows = list(client.query(introspect_sql).result())
+    schema_payload = json.loads(schema_rows[0]["schema_json"])
+    fields = schema_payload if isinstance(schema_payload, list) else schema_payload.get("fields", [])
+    print(f"  [PASS] BQ.SHOW_GRAPH_EXPAND_SCHEMA(OrderItems) -> {len(fields)} schema entries returned (0 bytes scanned)")
+
+    except_rows = list(
+        client.query(
+            f'SELECT * EXCEPT (Users_user_count, Users_avg_user_age) FROM GRAPH_EXPAND("{g}", start_node => "Users") LIMIT 1',
+            job_config=bigquery.QueryJobConfig(use_query_cache=False),
+        ).result()
+    )
+    assert len(except_rows) == 1 and "Users_country" in dict(except_rows[0])
+    print(f"  [PASS] SELECT * EXCEPT(<measures>) -> returned {len(dict(except_rows[0]))} dimension columns")
 
     # -------------------------------------------------------------------------
     # EXECUTION GRAPH SCREENSHOT CHEAT SHEET

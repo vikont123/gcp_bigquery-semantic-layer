@@ -136,7 +136,7 @@ NODE TABLES (
           AGG(total_catalog_retail_value)
         )
       ) AS catalog_margin_pct OPTIONS (
-        description = "Derived measure: catalog gross margin percentage built over sibling retail and cost measures via AGG()",
+        description = "Derived measure: catalog gross margin fraction (0.0 to 1.0; multiply by 100 for %) built over sibling retail and cost measures via AGG()",
         synonyms = ["gross_margin_pct", "margin_rate"]
       )
     ),
@@ -180,6 +180,8 @@ NODE TABLES (
       )
     )
 )
+-- Edges follow natural domain reading order (e.g., Users -> Orders).
+-- GRAPH_EXPAND automatically infers upward N:1 traversal from key cardinality regardless of SOURCE/DESTINATION direction.
 EDGE TABLES (
   `<YOUR_GCP_PROJECT>.ecommerce_semantic_demo.orders` AS UserPlacedOrder
     KEY (order_id)

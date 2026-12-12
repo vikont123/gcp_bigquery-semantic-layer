@@ -11,5 +11,5 @@
   {%- endcall %}
   {{ run_hooks(post_hooks) }}
 
-  {{ return({'relations': []}) }}
+  {{ return({'relations': []}) }} {# Avoid caching Property Graph as a table/view #}
 {% endmaterialization %}

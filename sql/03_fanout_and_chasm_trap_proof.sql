@@ -12,8 +12,9 @@
 -- 3A. BROKEN NAIVE LEFT JOIN — Nested 1:N Fan-Out Inflation
 -- Joining Orders -> OrderItems -> Products -> DistributionCenters duplicates
 -- every multi-item order once per line item (37,260 multi-item orders).
--- Watch orders_cnt inflate from 125,107 -> 180,929 (+44.6%) and
--- ordered_units inflate from 180,929 -> 342,229 (+89.2%) silently!
+-- Global total: even without GROUP BY dc.name, joining down to warehouses
+-- inflates order_count from 125,107 -> 180,929 (+44.6%) and
+-- ordered_units from 180,929 -> 342,229 (+89.2%) silently!
 -- -----------------------------------------------------------------------------
 SELECT
   COUNT(o.order_id) AS inflated_order_count,

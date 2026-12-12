@@ -29,7 +29,7 @@ The demo models **6 normalized entity tables** and **5 structural edges** into a
 
 ## Verified Live Benchmark Highlights (`use_query_cache=False`)
 
-Every metric, byte count, and Execution Graph table read in this repository was measured live against BigQuery with result caching disabled:
+Every metric, byte count, and Execution Graph table read in this repository was measured live against BigQuery with result caching disabled (`use_query_cache=False`, December 2026 snapshot of `bigquery-public-data.thelook_ecommerce`):
 
 ### 1. Eliminating Silent Overcounting (5/5 Ground-Truth Parity Assertions Passed)
 
@@ -48,16 +48,19 @@ Every metric, byte count, and Execution Graph table read in this repository was 
 
 Running the exact same `OrderItems` revenue query (`start_node => "OrderItems"`) on the 6-table graph:
 
-| Configuration | Execution Graph Tables Read | Bytes Scanned | Slot ms | Savings |
+| Configuration | Execution Graph Tables | Bytes Scanned | Slot ms | Savings |
 | :--- | :--- | ---: | ---: | ---: |
-| **Without PK/FK constraints** (public tables) | **4 / 6** (`order_items`, `orders`, `products`, `users`) | `8.64 MiB` | `179 ms` | baseline |
-| **With PK/FK `NOT ENFORCED`** (`dbt` contracts) | **1 / 6** (`order_items` only) | `2.76 MiB` | `123 ms` | **-68.0% bytes** |
+| **Without PK/FK constraints** (public tables) | **5 / 6 joined** (`order_items`, `orders`, `products`, `users`, `distribution_centers` — 4 visual READ cards*) | `8.64 MiB` | `179 ms` | baseline |
+| **With PK/FK `NOT ENFORCED`** (`dbt` contracts) | **1 / 6 read** (`order_items` only — 4 `LEFT OUTER JOIN`s pruned) | `2.76 MiB` | `123 ms` | **-68.0% bytes** |
+
+*\*BigQuery collapses `distribution_centers` into the 4th `READ` node as `(1 similar table omitted)`.*
 
 ![BigQuery Console Execution Graph — Live A/B Join Pruning Proof](assets/execution_graph_ab_proof.png)
 
-Across query scopes on the constrained graph:
+Across query scopes on the constrained graph (why it works: `GRAPH_EXPAND` compiles to `LEFT OUTER JOIN`s, so `PRIMARY KEY NOT ENFORCED` guarantees right-side uniqueness to prune unused parent tables, while `FOREIGN KEY NOT ENFORCED` aids `INNER JOIN` elimination and join reordering):
 - **Revenue only** (`start_node => "OrderItems"`): **1 / 6 tables read** (`2.76 MiB`)
 - **Orders by Country** (`start_node => "Orders"`): **2 / 6 tables read** (`4.57 MiB`)
+- **Revenue only by Distribution Center** (`start_node => "OrderItems"`, bypasses `orders`): **3 / 6 tables read** (`4.59 MiB`)
 - **Orders & Revenue by Distribution Center** (`start_node => "OrderItems"`): **4 / 6 tables read** (`6.92 MiB`)
 
 ### 3. Additional Measured Findings

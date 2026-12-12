@@ -53,6 +53,8 @@ Running the exact same `OrderItems` revenue query (`start_node => "OrderItems"`)
 | **Without PK/FK constraints** (public tables) | **4 / 6** (`order_items`, `orders`, `products`, `users`) | `8.64 MiB` | `179 ms` | baseline |
 | **With PK/FK `NOT ENFORCED`** (`dbt` contracts) | **1 / 6** (`order_items` only) | `2.76 MiB` | `123 ms` | **-68.0% bytes** |
 
+![BigQuery Console Execution Graph — Live A/B Join Pruning Proof](assets/execution_graph_ab_proof.png)
+
 Across query scopes on the constrained graph:
 - **Revenue only** (`start_node => "OrderItems"`): **1 / 6 tables read** (`2.76 MiB`)
 - **Orders by Country** (`start_node => "Orders"`): **2 / 6 tables read** (`4.57 MiB`)
@@ -77,6 +79,7 @@ Across query scopes on the constrained graph:
 │   ├── semantic_graph_topology.jpg
 │   ├── fanout_chasm_trap_vs_agg.jpg
 │   ├── join_pruning_benchmark.jpg
+│   ├── execution_graph_ab_proof.png
 │   └── production_architecture.jpg
 ├── dbt/                                   # Minimal working dbt-bigquery project
 │   ├── dbt_project.yml

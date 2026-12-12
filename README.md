@@ -12,6 +12,7 @@ A fully reproducible, live-verified companion repository and technical deep-dive
 
 Built on the public `bigquery-public-data.thelook_ecommerce` dataset so anyone can run every query, test, and benchmark in their own GCP project.
 
+> **Read the full article (Google Cloud Community on Medium):** [Stop Duplicating Metrics: Building a Native Semantic Layer Inside BigQuery](https://medium.com/google-cloud/stop-duplicating-metrics-building-a-native-semantic-layer-inside-bigquery-19ebba19bab8)
 > **Run it on your machine:** Follow [`SETUP.md`](SETUP.md) for a step-by-step local walkthrough.
 
 ---
